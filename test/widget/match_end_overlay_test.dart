@@ -169,4 +169,70 @@ void main() {
     await expectArt(Player.p1);
     await expectArt(Player.p2);
   });
+
+  testWidgets('round list: 10 rounds at 320x568 fit, scroll, buttons stay usable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final rounds = <RoundRecord>[
+      const RoundRecord(number: 1, outcome: RoundOutcome.scored, winner: Player.p1, p1Ms: 245, p2Ms: 312),
+      const RoundRecord(number: 2, outcome: RoundOutcome.tie, p1Ms: 248, p2Ms: 248),
+      const RoundRecord(
+        number: 3,
+        outcome: RoundOutcome.foul,
+        winner: Player.p2,
+        foulBy: Player.p1,
+        reason: FoulReason.early,
+      ),
+      const RoundRecord(number: 4, outcome: RoundOutcome.noContest),
+      for (var i = 5; i <= 10; i++)
+        RoundRecord(number: i, outcome: RoundOutcome.scored, winner: Player.p1, p1Ms: 200 + i, p2Ms: 300),
+    ];
+    var rematch = 0;
+    await tester.pumpWidget(
+      ReactionDuelApp(
+        services: await _services(),
+        home: MatchEndOverlay(
+          state: DuelState(
+            phase: DuelPhase.matchOver,
+            settings: const DuelSettings(winScore: 5),
+            scores: const [5, 2],
+            matchWinner: Player.p1,
+            rounds: rounds,
+          ),
+          names: const ['Deniz', 'Mert'],
+          series: const [1, 0],
+          onRematch: () => rematch++,
+          onChangeSettings: () {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('İlk 5 puana ulaşan kazanır'), findsOneWidget);
+    expect(find.byKey(const ValueKey('end-round-1')), findsOneWidget);
+    expect(find.textContaining('Berabere', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Erken', findRichText: true), findsOneWidget);
+
+    // The list scrolls on its own to the last round.
+    final list = find.byKey(const ValueKey('end-rounds-list'));
+    expect(list, findsOneWidget);
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('end-round-10')), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('end-round-10'))).bottom,
+        lessThanOrEqualTo(tester.getRect(list).bottom + 0.5));
+
+    final rematchRect = tester.getRect(find.text('Rövanş'));
+    expect(rematchRect.bottom, lessThanOrEqualTo(568));
+    await tester.tap(find.text('Rövanş'));
+    await tester.pump();
+    expect(rematch, 1);
+  });
 }

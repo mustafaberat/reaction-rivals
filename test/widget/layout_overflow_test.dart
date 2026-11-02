@@ -237,8 +237,12 @@ void main() {
         expect(score, findsOneWidget);
         expect(tester.getSize(score).height, greaterThanOrEqualTo(24));
         expect(find.text('En iyi'), findsOneWidget);
-        expect(find.text('Ortalama'), findsOneWidget);
-        expect(find.text('Faul'), findsOneWidget);
+        // Average is dropped on the tiniest screens to make room for rounds.
+        expect(
+          find.text('Ortalama'),
+          size.height <= 568 ? findsNothing : findsOneWidget,
+        );
+        expect(find.text('Turlar'), findsOneWidget);
         expect(find.text('Seri'), findsOneWidget);
         expect(find.text('Rövanş'), findsOneWidget);
         expect(find.text('Ayarları değiştir'), findsOneWidget);
@@ -280,7 +284,7 @@ void main() {
     final rematch = find.text('Rövanş');
     expect(rematch, findsOneWidget);
     final rematchTop = tester.getRect(rematch).top;
-    for (final label in ['En iyi', 'Ortalama', 'Faul', 'Seri']) {
+    for (final label in ['Turlar', 'En iyi', 'Ortalama', 'Seri']) {
       final finder = find.text(label);
       expect(finder, findsOneWidget);
       final rect = tester.getRect(finder);

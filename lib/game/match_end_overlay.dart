@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../components/app_button.dart';
 import '../config/tokens.dart';
+import '../engine/duel_settings.dart';
 import '../engine/duel_state.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/celebration.dart';
@@ -235,12 +236,29 @@ class _EndCard extends StatelessWidget {
                     title(),
                     const SizedBox(height: AppDimens.gapXs),
                     score(),
+                    Text(
+                      l10n.winRule(s.settings.winScore),
+                      key: const ValueKey('match-end-win-rule'),
+                      textAlign: TextAlign.center,
+                      style: theme.bodySmall!.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                     if (overlay.newRecord) ...[
                       const SizedBox(height: AppDimens.gapS),
                       _Badge(text: l10n.endNewRecord),
                     ],
                     SizedBox(height: tiny ? AppDimens.gapS : AppDimens.gapM),
-                    _StatsTable(overlay: overlay, bodySize: bodySize),
+                    _RoundsTable(
+                      overlay: overlay,
+                      bodySize: bodySize,
+                      compact: tiny,
+                      listMaxHeight: tiny
+                          ? 82
+                          : short
+                          ? 124
+                          : 172,
+                    ),
                     SizedBox(height: tiny ? AppDimens.gapM : AppDimens.gapL),
                     AppButton(
                       label: l10n.endRematch,
@@ -308,50 +326,174 @@ class _EndSecondaryActions extends StatelessWidget {
   }
 }
 
-class _StatsTable extends StatelessWidget {
-  const _StatsTable({required this.overlay, required this.bodySize});
+/// Round-by-round history (both times per round, who got the point) with
+/// best / average / series underneath. Columns line up with the player
+/// names; the round list scrolls on its own so the buttons stay in view.
+class _RoundsTable extends StatefulWidget {
+  const _RoundsTable({
+    required this.overlay,
+    required this.bodySize,
+    required this.listMaxHeight,
+    required this.compact,
+  });
 
   final MatchEndOverlay overlay;
   final double bodySize;
+  final double listMaxHeight;
+
+  /// Tiny screens: footer keeps Best + Series only.
+  final bool compact;
+
+  @override
+  State<_RoundsTable> createState() => _RoundsTableState();
+}
+
+class _RoundsTableState extends State<_RoundsTable> {
+  final ScrollController _scroll = ScrollController();
+
+  static const int _flexLead = 12;
+
+  /// Room for the list scrollbar; header and footer keep it too so the
+  /// columns stay aligned.
+  static const double _scrollGutter = 10;
+  static const int _flexMs = 10;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context).textTheme;
+    final overlay = widget.overlay;
     final s = overlay.state;
+    final names = overlay.names;
     String ms(int? v) => v == null ? l10n.duelNoTime : l10n.duelMs(v);
 
-    TableRow row(String label, String a, String b, {bool header = false}) {
-      final style = (header ? theme.bodySmall! : theme.titleMedium!).copyWith(
-        fontSize: bodySize,
-        height: 1.25,
-        fontFeatures: header ? null : AppFonts.tabular,
-      );
-      Widget cell(
-        String text, {
-        TextAlign align = TextAlign.right,
-        Color? color,
-      }) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Text(
-          text,
-          textAlign: align,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style.copyWith(color: color),
+    final base = theme.titleMedium!.copyWith(
+      fontSize: widget.bodySize,
+      height: 1.25,
+      fontFeatures: AppFonts.tabular,
+    );
+    final muted = base.copyWith(color: AppColors.textMuted);
+    final head = theme.bodySmall!.copyWith(fontSize: widget.bodySize, height: 1.25);
+
+    Widget cell(InlineSpan span, {TextAlign align = TextAlign.right, TextStyle? style}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Text.rich(
+            span,
+            textAlign: align,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style ?? base,
+          ),
+        );
+
+    Widget line(Widget lead, Widget a, Widget b, {Key? key, Color? tint}) {
+      final row = Padding(
+        key: key,
+        padding: const EdgeInsets.only(right: _scrollGutter),
+        child: Row(
+          children: [
+            Expanded(flex: _flexLead, child: lead),
+            Expanded(flex: _flexMs, child: a),
+            Expanded(flex: _flexMs, child: b),
+          ],
         ),
       );
-      return TableRow(
-        children: [
-          cell(label, align: TextAlign.left, color: AppColors.textMuted),
-          cell(a, color: header ? dinoAccent(Player.p1) : null),
-          cell(b, color: header ? dinoAccent(Player.p2) : null),
-        ],
+      if (tint == null) return row;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(AppDimens.gapXs),
+        ),
+        child: row,
       );
     }
 
+    String foulLabel(FoulReason r) => switch (r) {
+      FoulReason.early => l10n.endFoulEarly,
+      FoulReason.decoy => l10n.endFoulDecoy,
+      FoulReason.guess => l10n.endFoulGuess,
+    };
+
+    InlineSpan outcome(RoundRecord r) {
+      TextSpan who(Player p, String suffix) => TextSpan(
+        text: '${names[p.index]}$suffix',
+        style: base.copyWith(color: dinoAccent(p), fontWeight: FontWeight.w800),
+      );
+      switch (r.outcome) {
+        case RoundOutcome.scored:
+          return who(r.winner!, ' +1');
+        case RoundOutcome.tie:
+          return TextSpan(text: l10n.duelTie, style: muted.copyWith(fontWeight: FontWeight.w800));
+        case RoundOutcome.noContest:
+          return TextSpan(text: l10n.endNoTap, style: muted);
+        case RoundOutcome.foul:
+          if (r.winner != null) return who(r.winner!, ' +1');
+          if (s.settings.penalty == FoulPenalty.selfMinusOne) {
+            return who(r.foulBy!, ' ${l10n.duelMinusOne}');
+          }
+          return TextSpan(text: l10n.duelNoTime, style: muted);
+      }
+    }
+
+    Widget msCell(RoundRecord r, Player p) {
+      if (r.outcome == RoundOutcome.foul && r.foulBy == p) {
+        return cell(
+          TextSpan(
+            children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: widget.bodySize,
+                  color: AppColors.danger,
+                ),
+              ),
+              TextSpan(text: foulLabel(r.reason!)),
+            ],
+          ),
+          style: base.copyWith(color: AppColors.danger, fontWeight: FontWeight.w800),
+        );
+      }
+      final won = r.winner == p && r.outcome == RoundOutcome.scored;
+      return cell(
+        TextSpan(text: ms(r.msFor(p))),
+        style: won ? base.copyWith(color: dinoAccent(p), fontWeight: FontWeight.w800) : base,
+      );
+    }
+
+    Widget roundRow(RoundRecord r) => line(
+      key: ValueKey('end-round-${r.number}'),
+      tint: r.outcome == RoundOutcome.tie ? AppColors.surfaceHigh.withValues(alpha: 0.55) : null,
+      cell(
+        TextSpan(
+          children: [
+            TextSpan(text: '${r.number}  ', style: muted),
+            outcome(r),
+          ],
+        ),
+        align: TextAlign.left,
+      ),
+      msCell(r, Player.p1),
+      msCell(r, Player.p2),
+    );
+
+    Widget footer(String label, String a, String b) => line(
+      cell(TextSpan(text: label), align: TextAlign.left, style: muted),
+      cell(TextSpan(text: a)),
+      cell(TextSpan(text: b)),
+    );
+
     final p1 = s.statsOf(Player.p1);
     final p2 = s.statsOf(Player.p2);
+    final rounds = s.rounds;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.highlight,
@@ -359,22 +501,42 @@ class _StatsTable extends StatelessWidget {
         border: Border.all(color: AppColors.stroke, width: AppDimens.hairline),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimens.gapM,
-          vertical: AppDimens.gapS,
-        ),
-        child: Table(
-          columnWidths: const {
-            0: FlexColumnWidth(1.2),
-            1: FlexColumnWidth(),
-            2: FlexColumnWidth(),
-          },
+        padding: const EdgeInsets.symmetric(horizontal: AppDimens.gapM, vertical: AppDimens.gapS),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            row('', overlay.names[0], overlay.names[1], header: true),
-            row(l10n.endBest, ms(p1.bestMs), ms(p2.bestMs)),
-            row(l10n.endAverage, ms(p1.averageMs), ms(p2.averageMs)),
-            row(l10n.endFouls, '${p1.fouls}', '${p2.fouls}'),
-            row(l10n.endSeries, '${overlay.series[0]}', '${overlay.series[1]}'),
+            line(
+              cell(TextSpan(text: l10n.endRounds), align: TextAlign.left, style: head),
+              cell(
+                TextSpan(text: names[0]),
+                style: head.copyWith(color: dinoAccent(Player.p1), fontWeight: FontWeight.w700),
+              ),
+              cell(
+                TextSpan(text: names[1]),
+                style: head.copyWith(color: dinoAccent(Player.p2), fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Divider(height: AppDimens.gapXs, thickness: 1, color: AppColors.hairline),
+            if (rounds.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: widget.listMaxHeight),
+                child: Scrollbar(
+                  controller: _scroll,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('end-rounds-list'),
+                    controller: _scroll,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [for (final r in rounds) roundRow(r)],
+                    ),
+                  ),
+                ),
+              ),
+            const Divider(height: AppDimens.gapS, thickness: 1, color: AppColors.hairline),
+            footer(l10n.endBest, ms(p1.bestMs), ms(p2.bestMs)),
+            if (!widget.compact) footer(l10n.endAverage, ms(p1.averageMs), ms(p2.averageMs)),
+            footer(l10n.endSeries, '${overlay.series[0]}', '${overlay.series[1]}'),
           ],
         ),
       ),
