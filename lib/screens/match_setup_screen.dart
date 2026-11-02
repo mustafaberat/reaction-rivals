@@ -126,6 +126,17 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
                         onChanged: (v) => _rules((r) => r.copyWith(winScore: v)),
                         options: [for (final s in GameRules.winScores) SegmentOption(s, '$s')],
                       ),
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppDimens.gapS,
+                          left: AppDimens.gapXs,
+                        ),
+                        child: Text(
+                          l10n.winRule(rules.winScore),
+                          key: const ValueKey('setup-win-rule'),
+                          style: theme.bodySmall,
+                        ),
+                      ),
                       SectionLabel(l10n.setupWait),
                       SegmentedChoice<WaitPreset>(
                         value: rules.wait,

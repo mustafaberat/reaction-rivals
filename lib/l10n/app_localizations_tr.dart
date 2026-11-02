@@ -243,6 +243,37 @@ class AppLocalizationsTr extends AppLocalizations {
   String get endChangeSettings => 'Ayarları değiştir';
 
   @override
+  String get tieBannerTitle => 'BERABERE!';
+
+  @override
+  String winRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'İlk $count puana ulaşan kazanır',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get endRounds => 'Turlar';
+
+  @override
+  String get endPointCol => 'Puan';
+
+  @override
+  String get endFoulEarly => 'Erken';
+
+  @override
+  String get endFoulDecoy => 'Tuzak';
+
+  @override
+  String get endFoulGuess => 'Tahmin';
+
+  @override
+  String get endNoTap => 'Basan yok';
+
+  @override
   String get settingsGame => 'Oyun';
 
   @override

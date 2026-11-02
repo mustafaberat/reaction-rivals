@@ -245,6 +245,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get endChangeSettings => 'Ajustes';
 
   @override
+  String get tieBannerTitle => '¡EMPATE!';
+
+  @override
+  String winRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Gana quien llegue primero a $count puntos',
+      one: 'Gana quien llegue primero a 1 punto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get endRounds => 'Rondas';
+
+  @override
+  String get endPointCol => 'Punto';
+
+  @override
+  String get endFoulEarly => 'Antes';
+
+  @override
+  String get endFoulDecoy => 'Trampa';
+
+  @override
+  String get endFoulGuess => 'Adivina';
+
+  @override
+  String get endNoTap => 'Nadie';
+
+  @override
   String get settingsGame => 'Juego';
 
   @override

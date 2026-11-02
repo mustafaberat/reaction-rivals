@@ -241,6 +241,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get endChangeSettings => '设置';
 
   @override
+  String get tieBannerTitle => '平局！';
+
+  @override
+  String winRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '先得$count分者获胜',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get endRounds => '回合';
+
+  @override
+  String get endPointCol => '得分';
+
+  @override
+  String get endFoulEarly => '抢按';
+
+  @override
+  String get endFoulDecoy => '陷阱';
+
+  @override
+  String get endFoulGuess => '瞎猜';
+
+  @override
+  String get endNoTap => '无人';
+
+  @override
   String get settingsGame => '游戏';
 
   @override

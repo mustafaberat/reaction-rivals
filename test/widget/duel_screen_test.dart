@@ -300,6 +300,46 @@ void main() {
     expect(engine.state.statsOf(Player.p1).fouls, 1);
     expect(_burstsOn(tester, Player.p1).where((b) => b.persist), hasLength(1));
   });
+
+  testWidgets('tie shows the full-screen banner for both seats at 320x568', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final services = await _services({PrefsKeys.language: 'tr', PrefsKeys.onboardingDone: true});
+    final clock = FakeClock();
+    final engine = DuelEngine(clock: clock, rng: SeededRng(1))..start();
+    for (var i = 0; i < 4 && engine.state.phase != DuelPhase.signal; i++) {
+      clock.set(engine.nextDeadline!);
+      engine.tick();
+    }
+    final s = engine.state.signalAt!;
+    await tester.pumpWidget(
+      ReactionDuelApp(
+        services: services,
+        home: DuelScreen(config: const MatchConfig(), engine: engine, driveTimers: false),
+      ),
+    );
+    await tester.pump();
+    engine.tap(Player.p1, at: s + const Duration(microseconds: 248100));
+    engine.tap(Player.p2, at: s + const Duration(microseconds: 248900));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(engine.state.phase, DuelPhase.tie);
+    expect(find.byKey(const ValueKey('tie-banner')), findsOneWidget);
+    expect(find.text('BERABERE!'), findsNWidgets(2));
+    expect(find.text('Tur tekrar'), findsWidgets);
+    expect(find.text('248 ms'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    // Hold ends → replay round starts, banner gone.
+    clock.set(engine.nextDeadline!);
+    engine.tick();
+    await tester.pump();
+    expect(engine.state.phase, DuelPhase.waiting);
+    expect(find.byKey(const ValueKey('tie-banner')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 List<TapBurstSpec> _burstsOn(WidgetTester tester, Player player) {

@@ -241,6 +241,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get endChangeSettings => '설정';
 
   @override
+  String get tieBannerTitle => '무승부!';
+
+  @override
+  String winRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '먼저 $count점을 얻으면 승리',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get endRounds => '라운드';
+
+  @override
+  String get endPointCol => '점수';
+
+  @override
+  String get endFoulEarly => '너무 빨라';
+
+  @override
+  String get endFoulDecoy => '함정';
+
+  @override
+  String get endFoulGuess => '찍기';
+
+  @override
+  String get endNoTap => '없음';
+
+  @override
   String get settingsGame => '게임';
 
   @override

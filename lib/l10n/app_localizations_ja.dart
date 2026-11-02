@@ -241,6 +241,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get endChangeSettings => '設定';
 
   @override
+  String get tieBannerTitle => 'ひきわけ！';
+
+  @override
+  String winRule(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '先に$count点とったら勝ち',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get endRounds => 'ラウンド';
+
+  @override
+  String get endPointCol => '得点';
+
+  @override
+  String get endFoulEarly => 'フライング';
+
+  @override
+  String get endFoulDecoy => 'ワナ';
+
+  @override
+  String get endFoulGuess => '当てずっぽう';
+
+  @override
+  String get endNoTap => 'なし';
+
+  @override
   String get settingsGame => 'ゲーム';
 
   @override

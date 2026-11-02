@@ -546,6 +546,54 @@ abstract class AppLocalizations {
   /// **'Change settings'**
   String get endChangeSettings;
 
+  /// No description provided for @tieBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'TIE!'**
+  String get tieBannerTitle;
+
+  /// No description provided for @winRule.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{First to 1 point wins} other{First to {count} points wins}}'**
+  String winRule(int count);
+
+  /// No description provided for @endRounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounds'**
+  String get endRounds;
+
+  /// No description provided for @endPointCol.
+  ///
+  /// In en, this message translates to:
+  /// **'Point'**
+  String get endPointCol;
+
+  /// No description provided for @endFoulEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'Early'**
+  String get endFoulEarly;
+
+  /// No description provided for @endFoulDecoy.
+  ///
+  /// In en, this message translates to:
+  /// **'Trap'**
+  String get endFoulDecoy;
+
+  /// No description provided for @endFoulGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Guess'**
+  String get endFoulGuess;
+
+  /// No description provided for @endNoTap.
+  ///
+  /// In en, this message translates to:
+  /// **'No tap'**
+  String get endNoTap;
+
   /// No description provided for @settingsGame.
   ///
   /// In en, this message translates to:

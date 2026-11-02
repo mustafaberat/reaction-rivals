@@ -16,6 +16,7 @@ import '../theme/tap_burst.dart';
 import 'duel_labels.dart';
 import 'half_pad.dart';
 import 'signal_orb.dart';
+import 'tie_banner.dart';
 
 typedef HalfTap = PadTapAck Function(Player player, PointerDownEvent event);
 
@@ -174,6 +175,17 @@ class DuelBoard extends StatelessWidget {
             ),
           ),
         ),
+        if (state.phase == DuelPhase.tie &&
+            last?.outcome == RoundOutcome.tie &&
+            labelOverride == null)
+          Positioned.fill(
+            child: TieBanner(
+              key: ValueKey('tie-${state.round}'),
+              result: last!,
+              names: names,
+              reduceMotion: reduceMotion,
+            ),
+          ),
         if (pauseButton != null)
           Positioned(
             left: AppDimens.halfPadding - AppDimens.gapXs,
