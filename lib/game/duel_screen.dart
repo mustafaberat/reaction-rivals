@@ -268,10 +268,6 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
               MatchEndOverlay(
                 state: s,
                 names: names,
-                series: [
-                  services.stats.seriesOf(Player.p1),
-                  services.stats.seriesOf(Player.p2),
-                ],
                 newRecord: _newRecord,
                 reduceMotion: reduceMotion,
                 onRematch: _engine.rematch,

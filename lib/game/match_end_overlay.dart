@@ -20,7 +20,6 @@ class MatchEndOverlay extends StatelessWidget {
   const MatchEndOverlay({
     required this.state,
     required this.names,
-    required this.series,
     required this.onRematch,
     required this.onChangeSettings,
     required this.onHome,
@@ -31,7 +30,6 @@ class MatchEndOverlay extends StatelessWidget {
 
   final DuelState state;
   final List<String> names;
-  final List<int> series;
   final bool newRecord;
   final bool reduceMotion;
   final VoidCallback onRematch;
@@ -252,7 +250,6 @@ class _EndCard extends StatelessWidget {
                     _RoundsTable(
                       overlay: overlay,
                       bodySize: bodySize,
-                      compact: tiny,
                       listMaxHeight: tiny
                           ? 82
                           : short
@@ -327,22 +324,18 @@ class _EndSecondaryActions extends StatelessWidget {
 }
 
 /// Round-by-round history (both times per round, who got the point) with
-/// best / average / series underneath. Columns line up with the player
+/// best / average underneath. Columns line up with the player
 /// names; the round list scrolls on its own so the buttons stay in view.
 class _RoundsTable extends StatefulWidget {
   const _RoundsTable({
     required this.overlay,
     required this.bodySize,
     required this.listMaxHeight,
-    required this.compact,
   });
 
   final MatchEndOverlay overlay;
   final double bodySize;
   final double listMaxHeight;
-
-  /// Tiny screens: footer keeps Best + Series only.
-  final bool compact;
 
   @override
   State<_RoundsTable> createState() => _RoundsTableState();
@@ -535,8 +528,7 @@ class _RoundsTableState extends State<_RoundsTable> {
               ),
             const Divider(height: AppDimens.gapS, thickness: 1, color: AppColors.hairline),
             footer(l10n.endBest, ms(p1.bestMs), ms(p2.bestMs)),
-            if (!widget.compact) footer(l10n.endAverage, ms(p1.averageMs), ms(p2.averageMs)),
-            footer(l10n.endSeries, '${overlay.series[0]}', '${overlay.series[1]}'),
+            footer(l10n.endAverage, ms(p1.averageMs), ms(p2.averageMs)),
           ],
         ),
       ),

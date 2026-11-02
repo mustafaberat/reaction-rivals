@@ -106,7 +106,6 @@ void main() {
           MatchEndOverlay(
             state: sampleEndState(),
             names: const ['Deniz', 'Mert'],
-            series: const [2, 1],
             onRematch: () {},
             onChangeSettings: () {},
             onHome: () {},

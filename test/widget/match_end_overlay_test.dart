@@ -49,7 +49,6 @@ void main() {
         home: MatchEndOverlay(
           state: _endState(),
           names: const ['Deniz', 'Mert'],
-          series: const [2, 1],
           onRematch: () => rematch++,
           onChangeSettings: () => settings++,
           onHome: () => home++,
@@ -91,7 +90,6 @@ void main() {
           home: MatchEndOverlay(
             state: _endState(winner: winner),
             names: const ['Deniz', 'Mert'],
-            series: const [2, 1],
             onRematch: () {},
             onChangeSettings: () {},
             onHome: () {},
@@ -132,7 +130,6 @@ void main() {
           home: MatchEndOverlay(
             state: _endState(winner: winner),
             names: const ['Deniz', 'Mert'],
-            series: const [2, 1],
             onRematch: () {},
             onChangeSettings: () {},
             onHome: () {},
@@ -204,7 +201,6 @@ void main() {
             rounds: rounds,
           ),
           names: const ['Deniz', 'Mert'],
-          series: const [1, 0],
           onRematch: () => rematch++,
           onChangeSettings: () {},
           onHome: () {},
@@ -219,6 +215,13 @@ void main() {
     expect(find.byKey(const ValueKey('end-round-1')), findsOneWidget);
     expect(find.textContaining('Berabere', findRichText: true), findsOneWidget);
     expect(find.textContaining('Erken', findRichText: true), findsOneWidget);
+
+    // Footer: Best + Average (no Series), fully on screen at 320x568.
+    expect(find.text('En iyi'), findsOneWidget);
+    expect(find.text('Ortalama'), findsOneWidget);
+    expect(find.text('Seri'), findsNothing);
+    expect(tester.getRect(find.text('Ortalama')).bottom,
+        lessThan(tester.getRect(find.text('Rövanş')).top));
 
     // The list scrolls on its own to the last round.
     final list = find.byKey(const ValueKey('end-rounds-list'));
