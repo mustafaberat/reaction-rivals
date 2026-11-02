@@ -52,7 +52,10 @@ void main() {
       expect(engine.state.orbColor, SignalColor.green);
 
       engine.tap(Player.p1, at: signalAt + _ms(243));
-      clock.set(signalAt + _ms(244));
+      clock.set(signalAt + _ms(243 + GameTiming.decisionBufferMs - 1));
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.signal, reason: 'waits for the rival');
+      clock.set(signalAt + _ms(243 + GameTiming.decisionBufferMs));
       engine.tick();
 
       expect(engine.state.phase, DuelPhase.scored);
@@ -62,7 +65,7 @@ void main() {
       expect(engine.state.lastResult!.loserMs, isNull);
     });
 
-    test('second tap ≥1ms later resolves immediately and records loser ms', () {
+    test('second tap with a higher on-screen ms resolves immediately and records loser ms', () {
       final clock = FakeClock();
       final engine = _engine(clock);
       _runTo(engine, clock, DuelPhase.signal);
@@ -81,7 +84,7 @@ void main() {
       _runTo(engine, clock, DuelPhase.signal);
       final s = engine.state.signalAt!;
       engine.tap(Player.p1, at: s + _ms(200));
-      clock.set(s + _ms(210));
+      clock.set(s + _ms(200 + GameTiming.decisionBufferMs));
       engine.tick();
       engine.tap(Player.p2, at: s + _ms(330));
       expect(engine.state.scores, [1, 0]);
@@ -188,7 +191,7 @@ void main() {
       _runTo(engine, clock, DuelPhase.signal);
       final s = engine.state.signalAt!;
       engine.tap(Player.p1, at: s + _ms(240));
-      clock.set(s + _ms(241));
+      clock.set(s + _ms(240 + GameTiming.decisionBufferMs));
       engine.tick();
       expect(engine.state.phase, DuelPhase.scored);
       final resolvedAt = clock.now();
@@ -236,7 +239,7 @@ void main() {
       expect(calls, 1);
       expect(
         engine.nextDeadline,
-        s + _ms(250) + const Duration(microseconds: GameTiming.tieWindowUs),
+        s + _ms(250 + GameTiming.decisionBufferMs),
       );
     });
   });
@@ -387,7 +390,7 @@ void main() {
       _runTo(engine, clock, DuelPhase.signal);
       final s = engine.state.signalAt!;
       engine.tap(Player.p1, at: s + _ms(40));
-      clock.set(s + _ms(50));
+      clock.set(s + _ms(40 + GameTiming.decisionBufferMs));
       engine.tick();
       expect(engine.state.phase, DuelPhase.scored);
       expect(engine.state.lastResult!.winnerMs, 40);
@@ -395,7 +398,7 @@ void main() {
   });
 
   group('tie', () {
-    test('two taps < 1 ms apart → tie, no points, round repeats', () {
+    test('two taps with the same on-screen ms → tie, no points, round repeats', () {
       final clock = FakeClock();
       final engine = _engine(clock);
       _runTo(engine, clock, DuelPhase.signal);
@@ -409,7 +412,7 @@ void main() {
       expect(engine.state.round, roundBefore + 1);
     });
 
-    test('exactly 1 ms apart is not a tie', () {
+    test('1 ms apart on screen is not a tie: lower wins', () {
       final clock = FakeClock();
       final engine = _engine(clock);
       _runTo(engine, clock, DuelPhase.signal);
@@ -625,7 +628,7 @@ void main() {
       expect(engine.state.phase, DuelPhase.signal);
       expect(engine.state.scores, [0, 0]);
 
-      clock.set(s + _ms(201));
+      clock.set(s + _ms(200 + GameTiming.decisionBufferMs));
       engine.tick();
       expect(engine.state.phase, DuelPhase.scored);
       expect(engine.state.scores, [1, 0]);
@@ -668,11 +671,206 @@ void main() {
       expect(engine.state.hasTapped(Player.p1), isFalse);
       expect(engine.state.hasTapped(Player.p2), isFalse);
       expect(engine.tap(Player.p2, at: s + _ms(240)), isTrue);
-      clock.set(s + _ms(241));
+      clock.set(s + _ms(240 + GameTiming.decisionBufferMs));
       engine.tick();
       expect(engine.state.phase, DuelPhase.scored);
       expect(engine.state.scores, [0, 2]);
       expect(engine.state.lastResult!.winner, Player.p2);
+    });
+  });
+
+  group('tie rule: on-screen ms', () {
+    Duration us(int micros) => Duration(microseconds: micros);
+
+    test('reactionMs truncates: 248.1 and 248.9 both read 248', () {
+      expect(reactionMs(us(248100)), 248);
+      expect(reactionMs(us(248900)), 248);
+      expect(reactionMs(us(249000)), 249);
+    });
+
+    test('248.1 vs 248.9 ms → tie (same on-screen ms), both times kept', () {
+      final clock = FakeClock();
+      final engine = _engine(clock);
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + us(248100));
+      engine.tap(Player.p2, at: s + us(248900));
+      expect(engine.state.phase, DuelPhase.tie);
+      expect(engine.state.scores, [0, 0]);
+      expect(engine.state.lastResult!.msFor(Player.p1), 248);
+      expect(engine.state.lastResult!.msFor(Player.p2), 248);
+    });
+
+    test('248 vs 249 → lower wins, even when the slower tap arrives first', () {
+      final clock = FakeClock();
+      final engine = _engine(clock);
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      engine.tap(Player.p2, at: s + us(249000));
+      engine.tap(Player.p1, at: s + us(248999));
+      expect(engine.state.phase, DuelPhase.scored);
+      expect(engine.state.lastResult!.winner, Player.p1);
+      expect(engine.state.lastResult!.msFor(Player.p1), 248);
+      expect(engine.state.lastResult!.msFor(Player.p2), 249);
+    });
+  });
+
+  group('decision buffer (late-delivered rival tap)', () {
+    test('rival tap delivered inside the buffer with an earlier timestamp wins', () {
+      final clock = FakeClock();
+      final engine = _engine(clock);
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      // P1's event arrives first (at 252 ms on the clock)…
+      clock.set(s + _ms(252));
+      engine.tap(Player.p1, at: s + _ms(250));
+      expect(engine.nextDeadline, s + _ms(252 + GameTiming.decisionBufferMs));
+      // …P2 actually touched earlier but the OS delivered it 30 ms later.
+      clock.set(s + _ms(282));
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.signal);
+      engine.tap(Player.p2, at: s + _ms(245));
+      expect(engine.state.phase, DuelPhase.scored);
+      expect(engine.state.lastResult!.winner, Player.p2);
+      expect(engine.state.scores, [0, 1]);
+    });
+
+    test('equal-ms rival tap delivered inside the buffer → tie, not a loss', () {
+      final clock = FakeClock();
+      final engine = _engine(clock);
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      clock.set(s + _ms(250));
+      engine.tap(Player.p1, at: s + const Duration(microseconds: 248200));
+      clock.set(s + _ms(270));
+      engine.tap(Player.p2, at: s + const Duration(microseconds: 248700));
+      expect(engine.state.phase, DuelPhase.tie);
+      expect(engine.state.scores, [0, 0]);
+    });
+
+    test('lone tapper still wins once the buffer passes (rival never taps)', () {
+      final clock = FakeClock();
+      final engine = _engine(clock);
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      clock.set(s + _ms(2990));
+      engine.tap(Player.p1, at: s + _ms(2990));
+      clock.set(s + _ms(GameTiming.signalTimeoutMs));
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.signal);
+      clock.set(s + _ms(2990 + GameTiming.decisionBufferMs));
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.scored);
+      expect(engine.state.lastResult!.winner, Player.p1);
+      expect(engine.state.lastResult!.loserMs, isNull);
+    });
+
+    test('tap delivered after the decision with equal ms turns the point into a tie', () {
+      final clock = FakeClock();
+      final engine = _engine(clock, settings: const DuelSettings(winScore: 99));
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + const Duration(microseconds: 248100));
+      clock.set(engine.nextDeadline!);
+      engine.tick();
+      expect(engine.state.scores, [1, 0]);
+      engine.tap(Player.p2, at: s + const Duration(microseconds: 248900));
+      expect(engine.state.phase, DuelPhase.tie);
+      expect(engine.state.scores, [0, 0]);
+      expect(engine.state.statsOf(Player.p1).reactions, isEmpty);
+      expect(engine.state.rounds.single.outcome, RoundOutcome.tie);
+      expect(engine.state.rounds.single.p1Ms, 248);
+      expect(engine.state.rounds.single.p2Ms, 248);
+    });
+
+    test('tap delivered after the decision with an earlier ms takes the point', () {
+      final clock = FakeClock();
+      final engine = _engine(clock, settings: const DuelSettings(winScore: 1));
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + _ms(250));
+      clock.set(engine.nextDeadline!);
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.matchOver);
+      expect(engine.state.matchWinner, Player.p1);
+      engine.tap(Player.p2, at: s + _ms(230));
+      expect(engine.state.phase, DuelPhase.matchOver);
+      expect(engine.state.matchWinner, Player.p2);
+      expect(engine.state.scores, [0, 1]);
+      expect(engine.state.lastResult!.winnerMs, 230);
+      expect(engine.state.lastResult!.loserMs, 250);
+      expect(engine.state.rounds.single.winner, Player.p2);
+    });
+  });
+
+  group('round history', () {
+    test('records wins, ties, fouls and no-contests in order', () {
+      final clock = FakeClock();
+      final engine = _engine(clock, settings: const DuelSettings(winScore: 3));
+
+      // 1: P1 wins 245 vs 312.
+      _runTo(engine, clock, DuelPhase.signal);
+      var s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + _ms(245));
+      engine.tap(Player.p2, at: s + _ms(312));
+
+      // 2: tie at 248.
+      _runTo(engine, clock, DuelPhase.signal);
+      s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + const Duration(microseconds: 248100));
+      engine.tap(Player.p2, at: s + const Duration(microseconds: 248900));
+      expect(engine.state.phase, DuelPhase.tie);
+
+      // 3: P2 taps early → P1 +1.
+      _runTo(engine, clock, DuelPhase.waiting);
+      engine.tap(Player.p2);
+
+      // 4: nobody taps.
+      _runTo(engine, clock, DuelPhase.signal);
+      s = engine.state.signalAt!;
+      clock.set(s + _ms(GameTiming.signalTimeoutMs));
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.noContest);
+
+      // 5: P1 alone → match over 3-0.
+      _runTo(engine, clock, DuelPhase.signal);
+      s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + _ms(260));
+      clock.set(engine.nextDeadline!);
+      engine.tick();
+      expect(engine.state.phase, DuelPhase.matchOver);
+
+      final r = engine.state.rounds;
+      expect(r.map((e) => e.number), [1, 2, 3, 4, 5]);
+      expect(r.map((e) => e.outcome), [
+        RoundOutcome.scored,
+        RoundOutcome.tie,
+        RoundOutcome.foul,
+        RoundOutcome.noContest,
+        RoundOutcome.scored,
+      ]);
+      expect([r[0].winner, r[0].p1Ms, r[0].p2Ms], [Player.p1, 245, 312]);
+      expect([r[1].winner, r[1].p1Ms, r[1].p2Ms], [null, 248, 248]);
+      expect([r[2].winner, r[2].foulBy, r[2].reason], [Player.p1, Player.p2, FoulReason.early]);
+      expect([r[3].winner, r[3].p1Ms, r[3].p2Ms], [null, null, null]);
+      expect([r[4].winner, r[4].p1Ms, r[4].p2Ms], [Player.p1, 260, null]);
+
+      engine.rematch();
+      expect(engine.state.rounds, isEmpty);
+    });
+
+    test('loser ms recorded after the decision updates that round', () {
+      final clock = FakeClock();
+      final engine = _engine(clock, settings: const DuelSettings(winScore: 99));
+      _runTo(engine, clock, DuelPhase.signal);
+      final s = engine.state.signalAt!;
+      engine.tap(Player.p1, at: s + _ms(200));
+      clock.set(engine.nextDeadline!);
+      engine.tick();
+      expect(engine.state.rounds.single.p2Ms, isNull);
+      engine.tap(Player.p2, at: s + _ms(330));
+      expect(engine.state.rounds.single.p2Ms, 330);
+      expect(engine.state.rounds.single.winner, Player.p1);
     });
   });
 }

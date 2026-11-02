@@ -27,10 +27,15 @@ class DecoyWindow {
 }
 
 class _PendingTap {
-  const _PendingTap(this.player, this.at);
+  const _PendingTap(this.player, this.at, {this.decideAt = Duration.zero});
 
   final Player player;
+
+  /// Tap timestamp (engine time base) — what decides the round.
   final Duration at;
+
+  /// When the engine stops waiting for the rival and resolves.
+  final Duration decideAt;
 }
 
 class DuelEngine {
@@ -53,7 +58,7 @@ class DuelEngine {
   static const Duration _cooldown = Duration(milliseconds: GameTiming.cooldownMs);
   static const Duration _resultHold = Duration(milliseconds: GameTiming.resultHoldMs);
   static const Duration _timeout = Duration(milliseconds: GameTiming.signalTimeoutMs);
-  static const Duration _tieWindow = Duration(microseconds: GameTiming.tieWindowUs);
+  static const Duration _decisionBuffer = Duration(milliseconds: GameTiming.decisionBufferMs);
   static const Duration _guess = Duration(milliseconds: GameTiming.guessThresholdMs);
 
   DuelState get state => _state;
@@ -141,7 +146,7 @@ class DuelEngine {
         return _decoys[_nextDecoy].end;
       case DuelPhase.signal:
         final pending = _pending;
-        if (pending != null) return pending.at + _tieWindow;
+        if (pending != null) return pending.decideAt;
         return _signalAt! + _timeout;
       case DuelPhase.paused:
       case DuelPhase.matchOver:
@@ -236,20 +241,28 @@ class DuelEngine {
   bool _tapDuringSignal(Player player, Duration at) {
     final signalAt = _signalAt!;
     final pending = _pending;
+    final reaction = at - signalAt;
     if (pending != null) {
       if (pending.player == player) return false;
+      if (reaction.isNegative || (_state.settings.guessGuard && reaction < _guess)) {
+        // Second tap stamped before the signal (or a guess): still a foul.
+        _lock(player);
+        _foul(player, reaction.isNegative ? FoulReason.early : FoulReason.guess);
+        return true;
+      }
       _lock(player);
-      final delta = at - pending.at;
-      if (delta.abs() < _tieWindow) {
+      // Both taps are in: decide by timestamps, whichever arrived first.
+      final mine = _ms(reaction);
+      final theirs = _ms(pending.at - signalAt);
+      if (mine == theirs) {
         _resolveTie(pending, _PendingTap(player, at));
-      } else if (delta.isNegative) {
+      } else if (mine < theirs) {
         _resolveWin(player, at, pending.at);
       } else {
         _resolveWin(pending.player, pending.at, at);
       }
       return true;
     }
-    final reaction = at - signalAt;
     if (reaction.isNegative) {
       _lock(player);
       _foul(player, FoulReason.early);
@@ -261,7 +274,10 @@ class DuelEngine {
       return true;
     }
     _lock(player);
-    _pending = _PendingTap(player, at);
+    // Wait a short real-time buffer for the rival's touch before deciding.
+    final now = clock.now();
+    final base = at > now ? at : now;
+    _pending = _PendingTap(player, at, decideAt: base + _decisionBuffer);
     _notify();
     return true;
   }
@@ -276,13 +292,85 @@ class DuelEngine {
         result.loserMs != null) {
       return false;
     }
-    final ms = _ms(at - signalAt);
+    final reaction = at - signalAt;
+    if (reaction.isNegative) return false;
+    final ms = _ms(reaction);
     if (ms > GameTiming.signalTimeoutMs) return false;
     _lock(player);
+    final winner = result.winner!;
+    final winnerMs = result.winnerMs!;
     final stats = [..._state.stats];
-    stats[player.index] = stats[player.index].addReaction(ms);
-    _emit(_state.copyWith(lastResult: result.withLoserMs(ms), stats: stats));
+    if (ms > winnerMs) {
+      stats[player.index] = stats[player.index].addReaction(ms);
+      final next = result.withLoserMs(ms);
+      _emit(_state.copyWith(lastResult: next, stats: stats, rounds: _replaceLastRound(next)));
+      return true;
+    }
+    _correctLateTap(player, ms, winner, winnerMs, stats);
     return true;
+  }
+
+  /// A rival tap delivered after the decision whose timestamp is as fast
+  /// (same on-screen ms → tie) or faster (→ it wins) than the winner's.
+  /// Rare with [_decisionBuffer]; handled so a late OS event never costs a
+  /// player the point.
+  void _correctLateTap(
+    Player player,
+    int ms,
+    Player winner,
+    int winnerMs,
+    List<PlayerStats> stats,
+  ) {
+    final scores = [..._state.scores];
+    scores[winner.index]--;
+    final RoundResult next;
+    final DuelPhase phase;
+    if (ms == winnerMs) {
+      stats[winner.index] = stats[winner.index].withoutLastReaction();
+      next = RoundResult(
+        outcome: RoundOutcome.tie,
+        winnerMs: player == Player.p1 ? ms : winnerMs,
+        loserMs: player == Player.p1 ? winnerMs : ms,
+      );
+      phase = DuelPhase.tie;
+    } else {
+      scores[player.index]++;
+      stats[player.index] = stats[player.index].addReaction(ms);
+      next = RoundResult(
+        outcome: RoundOutcome.scored,
+        winner: player,
+        winnerMs: ms,
+        loserMs: winnerMs,
+      );
+      phase = DuelPhase.scored;
+    }
+    final matchWinner = _winnerOf(scores);
+    _emit(
+      _state.copyWith(
+        phase: matchWinner != null ? DuelPhase.matchOver : phase,
+        scores: scores,
+        stats: stats,
+        lastResult: next,
+        matchWinner: matchWinner,
+        clearWinner: matchWinner == null,
+        rounds: _replaceLastRound(next),
+      ),
+    );
+  }
+
+  List<RoundRecord> _replaceLastRound(RoundResult result) {
+    final rounds = [..._state.rounds];
+    if (rounds.isEmpty) return rounds;
+    rounds[rounds.length - 1] = RoundRecord.fromResult(rounds.last.number, result);
+    return rounds;
+  }
+
+  Player? _winnerOf(List<int> scores) {
+    Player? winner;
+    for (final p in Player.values) {
+      if (scores[p.index] >= _state.settings.winScore) winner = p;
+    }
+    return winner;
   }
 
   void _lock(Player player) {
@@ -363,10 +451,8 @@ class DuelEngine {
     _nextDecoy = 0;
     _phaseStart = clock.now();
     final nextScores = scores ?? _state.scores;
-    Player? winner;
-    for (final p in Player.values) {
-      if (nextScores[p.index] >= _state.settings.winScore) winner = p;
-    }
+    final winner = _winnerOf(nextScores);
+    final rounds = [..._state.rounds, RoundRecord.fromResult(_state.rounds.length + 1, result)];
     _emit(
       _state.copyWith(
         phase: winner != null ? DuelPhase.matchOver : phase,
@@ -375,6 +461,7 @@ class DuelEngine {
         lastResult: result,
         matchWinner: winner,
         clearOrb: true,
+        rounds: rounds,
       ),
     );
   }
@@ -463,5 +550,6 @@ class DuelEngine {
 
   static Duration _durationMs(double ms) => Duration(microseconds: (ms * 1000).round());
 
-  static int _ms(Duration d) => (d.inMicroseconds / 1000).round();
+  /// Same function the UI shows, so comparison and display never disagree.
+  static int _ms(Duration d) => reactionMs(d);
 }

@@ -124,8 +124,10 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
           (s.phase == DuelPhase.foul || s.phase == DuelPhase.matchOver)) {
         _shakes[result!.foulBy!.index]++;
       }
-      if (s.phase == DuelPhase.matchOver) _onMatchOver(s);
-      if (s.phase == DuelPhase.ready) {
+      if (s.phase == DuelPhase.matchOver) _onMatchOver();
+      if (s.phase == DuelPhase.ready ||
+          (_lastPhase == DuelPhase.matchOver && s.phase != DuelPhase.matchOver)) {
+        // Rematch, or a late-delivered tap corrected the deciding round.
         _endTimer?.cancel();
         _showEnd = false;
       }
@@ -136,15 +138,18 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
     _schedule();
   }
 
-  Future<void> _onMatchOver(DuelState s) async {
-    final services = AppScope.read(context);
-    services.ads.onMatchFinished();
+  /// The match is only counted once the end card shows, so a late tap
+  /// that corrects the deciding round (rare) never records a wrong result.
+  void _onMatchOver() {
     _endTimer?.cancel();
-    _endTimer = Timer(AppMotion.matchEndDelay, () {
-      if (mounted) setState(() => _showEnd = true);
+    _endTimer = Timer(AppMotion.matchEndDelay, () async {
+      if (!mounted || _engine.state.phase != DuelPhase.matchOver) return;
+      final services = AppScope.read(context);
+      services.ads.onMatchFinished();
+      setState(() => _showEnd = true);
+      final record = await services.stats.recordMatch(_engine.state);
+      if (mounted) setState(() => _newRecord = record);
     });
-    final record = await services.stats.recordMatch(s);
-    if (mounted) setState(() => _newRecord = record);
   }
 
   void _schedule() {

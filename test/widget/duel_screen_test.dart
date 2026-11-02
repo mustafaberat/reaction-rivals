@@ -126,8 +126,9 @@ void main() {
 
     clock.set(s + const Duration(milliseconds: 260));
     engine.tap(Player.p1, at: s + const Duration(milliseconds: 250));
-    // One timer turn (the 1 ms tie window), then the very next frame.
-    await tester.pump(const Duration(milliseconds: 1));
+    // One timer turn (the rival decision buffer), then the very next frame.
+    clock.set(s + const Duration(milliseconds: 260 + GameTiming.decisionBufferMs));
+    await tester.pump(const Duration(milliseconds: GameTiming.decisionBufferMs));
     await tester.pump();
 
     expect(engine.state.phase, DuelPhase.scored);

@@ -53,8 +53,11 @@ abstract final class GameTiming {
   static const int signalTimeoutMs = 3000;
   static const int guessThresholdMs = 80;
 
-  /// Two valid taps closer than this are a tie (microseconds).
-  static const int tieWindowUs = 1000;
+  /// After the first valid tap the engine waits this long (real time)
+  /// before deciding, so the rival's touch — which the OS may deliver a few
+  /// ms later — is compared by its timestamp, not by arrival order.
+  /// Equal on-screen ms (whole, truncated) is a tie.
+  static const int decisionBufferMs = 40;
 
   /// Two consecutive waiting delays must differ by at least this. Ranges
   /// under 2 s use the narrow gap: 0.6 s there leaves so few choices that

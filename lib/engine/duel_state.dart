@@ -39,6 +39,55 @@ enum FoulReason { early, decoy, guess }
 
 enum RoundOutcome { scored, foul, noContest, tie }
 
+/// Reaction time as shown on screen: whole milliseconds, truncated.
+///
+/// The engine compares players with this exact value, so two times that
+/// read the same on screen are always a tie (248.1 vs 248.9 → both 248).
+int reactionMs(Duration reaction) => reaction.inMicroseconds ~/ 1000;
+
+/// One finished round of the match, in play order (end-screen history).
+class RoundRecord {
+  const RoundRecord({
+    required this.number,
+    required this.outcome,
+    this.winner,
+    this.p1Ms,
+    this.p2Ms,
+    this.foulBy,
+    this.reason,
+  });
+
+  /// 1-based position in the match (ties and no-contests count).
+  final int number;
+  final RoundOutcome outcome;
+
+  /// Player who got +1 this round (null for ties, no-contests and fouls
+  /// whose penalty gives the rival nothing).
+  final Player? winner;
+
+  /// Reaction times; null = that player did not make a valid tap.
+  final int? p1Ms;
+  final int? p2Ms;
+  final Player? foulBy;
+  final FoulReason? reason;
+
+  int? msFor(Player p) => p == Player.p1 ? p1Ms : p2Ms;
+
+  static RoundRecord fromResult(int number, RoundResult r) {
+    final p1 = r.msFor(Player.p1);
+    final p2 = r.msFor(Player.p2);
+    return RoundRecord(
+      number: number,
+      outcome: r.outcome,
+      winner: r.outcome == RoundOutcome.tie ? null : r.winner,
+      p1Ms: r.outcome == RoundOutcome.foul ? null : p1,
+      p2Ms: r.outcome == RoundOutcome.foul ? null : p2,
+      foulBy: r.foulBy,
+      reason: r.reason,
+    );
+  }
+}
+
 class RoundResult {
   const RoundResult({
     required this.outcome,
@@ -90,6 +139,12 @@ class PlayerStats {
   PlayerStats addReaction(int ms) => PlayerStats(reactions: [...reactions, ms], fouls: fouls);
 
   PlayerStats addFoul() => PlayerStats(reactions: reactions, fouls: fouls + 1);
+
+  /// Undo of the latest [addReaction] (late-tap correction).
+  PlayerStats withoutLastReaction() => PlayerStats(
+    reactions: reactions.isEmpty ? reactions : reactions.sublist(0, reactions.length - 1),
+    fouls: fouls,
+  );
 }
 
 class DuelState {
@@ -105,6 +160,7 @@ class DuelState {
     this.lastResult,
     this.matchWinner,
     this.tappedThisRound = const [false, false],
+    this.rounds = const [],
   });
 
   final DuelPhase phase;
@@ -127,6 +183,9 @@ class DuelState {
   /// Per-player lock for the current round. First pointer-down counts;
   /// later taps on that half are ignored until the next waiting period.
   final List<bool> tappedThisRound;
+
+  /// Every finished round of this match, oldest first.
+  final List<RoundRecord> rounds;
 
   int scoreOf(Player p) => scores[p.index];
   PlayerStats statsOf(Player p) => stats[p.index];
@@ -155,6 +214,7 @@ class DuelState {
     bool clearWinner = false,
     List<bool>? tappedThisRound,
     bool clearTapped = false,
+    List<RoundRecord>? rounds,
   }) {
     return DuelState(
       phase: phase ?? this.phase,
@@ -170,6 +230,7 @@ class DuelState {
       tappedThisRound: clearTapped
           ? const [false, false]
           : (tappedThisRound ?? this.tappedThisRound),
+      rounds: rounds ?? this.rounds,
     );
   }
 }

@@ -77,7 +77,8 @@ ready ──(cooldown biter)──▶ waiting ──(rastgele gecikme)──▶ 
 - **Erken basma (foul):** `waiting` sırasında (veya `decoy` sırasında) yarıya dokunan → **rakip 1 puan** alır (varsayılan; §5’te değiştirilebilir).
 - **Sinyalden önce parmak ekranda bekletme:** Sinyal anında zaten basılı olan parmak sayılmaz; sinyalden önce indiyse zaten foul’dur. Geçerli dokunuş = sinyal frame’inden **sonra** gelen yeni pointer down.
 - **İki oyuncu da erken basarsa:** ilk basan foul’dur; ikinci dokunuş yok sayılır.
-- **Eşitlik:** iki geçerli dokunuş farkı < 1 ms → kimse puan almaz, “Berabere” gösterilir, tur tekrarlanır.
+- **Eşitlik:** ekranda görünen ms (tam sayı, aşağı yuvarlanmış) aynıysa → kimse puan almaz, büyük “Berabere – Tur tekrar” gösterilir, tur tekrarlanır (248,1 ile 248,9 berabere). Farklıysa düşük ms kazanır.
+- **Karar tamponu:** ilk geçerli dokunuştan sonra motor ~40 ms (`decisionBufferMs`) rakibin dokunuşunu bekler ve kazananı geliş sırasına değil zaman damgasına göre seçer. Karardan sonra gelen ama aynı/erken damgalı dokunuş sonucu düzeltir.
 - **İnsanüstü reaksiyon:** sinyalden < 80 ms içinde gelen dokunuş = tahmin; foul sayılır (ayar: açık varsayılan). Metin: “Çok erken — tahmin!”.
 
 ### 3.2 Zaman ölçümü
