@@ -2,10 +2,13 @@
 /// the navigator stack survives a live language switch.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics/analytics_service.dart';
 import 'app_scope.dart';
 import 'config/app_config.dart';
 import 'config/app_theme.dart';
@@ -106,6 +109,9 @@ Future<void> bootstrap() async {
       services: AppServices(settings: settings!, stats: stats, ads: ads),
     ),
   );
+  // After runApp and unawaited: Firebase never delays the first frame. No
+  // config / any failure = analytics stays off for this session.
+  unawaited(AnalyticsService.instance.start(settings!.prefs).catchError((Object _) {}));
 }
 
 Future<void> _guarded(String label, Future<void> Function() step) async {

@@ -5,6 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../analytics/analytics_events.dart';
+import '../analytics/analytics_service.dart';
 import '../app_scope.dart';
 import '../components/app_button.dart';
 import '../config/app_config.dart';
@@ -197,9 +199,13 @@ class _HomeScreenState extends State<HomeScreen>
                                 compact: true,
                                 iconSize: 21,
                                 radius: 18,
-                                onPressed: () =>
-                                    Navigator.of(context)
-                                        .pushNamed(AppRoutes.settings),
+                                onPressed: () {
+                                  AnalyticsService.instance.logSettingsOpen(
+                                    source: AnalyticsValues.sourceHome,
+                                  );
+                                  Navigator.of(context)
+                                      .pushNamed(AppRoutes.settings);
+                                },
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -212,9 +218,13 @@ class _HomeScreenState extends State<HomeScreen>
                                 compact: true,
                                 iconSize: 20,
                                 radius: 18,
-                                onPressed: () =>
-                                    Navigator.of(context)
-                                        .pushNamed(AppRoutes.howTo),
+                                onPressed: () {
+                                  AnalyticsService.instance.logHowToPlayOpen(
+                                    source: AnalyticsValues.sourceHome,
+                                  );
+                                  Navigator.of(context)
+                                      .pushNamed(AppRoutes.howTo);
+                                },
                               ),
                             ),
                           ],

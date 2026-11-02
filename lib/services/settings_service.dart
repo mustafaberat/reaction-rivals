@@ -4,6 +4,8 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../analytics/analytics_events.dart';
+import '../analytics/analytics_service.dart';
 import '../config/app_config.dart';
 import '../config/tokens.dart';
 import '../engine/duel_settings.dart';
@@ -143,6 +145,12 @@ class SettingsService extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String? code) async {
+    if (code != _language) {
+      AnalyticsService.instance.logSettingsChange(
+        AnalyticsValues.settingLanguage,
+        code ?? 'system',
+      );
+    }
     _language = code;
     notifyListeners();
     if (code == null) {
@@ -153,12 +161,24 @@ class SettingsService extends ChangeNotifier {
   }
 
   Future<void> setColorBlind(bool value) async {
+    if (value != _colorBlind) {
+      AnalyticsService.instance.logSettingsChange(
+        AnalyticsValues.settingColorBlind,
+        value ? 'on' : 'off',
+      );
+    }
     _colorBlind = value;
     notifyListeners();
     await _prefs.setBool(PrefsKeys.colorBlind, value);
   }
 
   Future<void> setReduceMotion(ReduceMotionPref value) async {
+    if (value != _reduceMotion) {
+      AnalyticsService.instance.logSettingsChange(
+        AnalyticsValues.settingReduceMotion,
+        value.name,
+      );
+    }
     _reduceMotion = value;
     notifyListeners();
     await _prefs.setString(PrefsKeys.reduceMotion, value.name);

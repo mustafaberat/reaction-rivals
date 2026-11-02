@@ -7,6 +7,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../analytics/analytics_events.dart';
+import '../analytics/match_analytics.dart';
 import '../app_scope.dart';
 import '../components/app_button.dart';
 import '../config/app_config.dart';
@@ -65,6 +67,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
   final List<int> _shakes = [0, 0];
   bool _showEnd = false;
   bool _newRecord = false;
+  final MatchAnalytics _analytics = MatchAnalytics();
 
   static const Duration _sanity = Duration(seconds: 1);
 
@@ -83,6 +86,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
     }
     _lastPhase = _engine.state.phase;
     _lastRound = _engine.state.round;
+    _analytics.matchStarted(_engine.state.settings, trigger: AnalyticsValues.triggerNew);
     _engine.addListener(_onEngine);
     if (_engine.state.phase == DuelPhase.matchOver) _showEnd = true;
     _schedule();
@@ -104,6 +108,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
 
   void _onEngine() {
     final s = _engine.state;
+    _analytics.onState(s);
     final services = AppScope.read(context);
     final phaseChanged = s.phase != _lastPhase || s.round != _lastRound;
     if (phaseChanged) {
@@ -147,6 +152,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
       final services = AppScope.read(context);
       services.ads.onMatchFinished();
       setState(() => _showEnd = true);
+      _analytics.matchEnded(_engine.state);
       final record = await services.stats.recordMatch(_engine.state);
       if (mounted) setState(() => _newRecord = record);
     });
@@ -194,9 +200,26 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
 
   void _pause() => _engine.pause();
 
+  void _rematch() {
+    _analytics.endChoice(AnalyticsValues.choiceRematch);
+    _engine.rematch();
+    _analytics.matchStarted(_engine.state.settings, trigger: AnalyticsValues.triggerRematch);
+  }
+
+  void _restart() {
+    _analytics.matchQuit(_engine.state, from: AnalyticsValues.fromRestart);
+    _engine.start();
+    _analytics.matchStarted(_engine.state.settings, trigger: AnalyticsValues.triggerRestart);
+  }
+
   void _goHome() async {
     final services = AppScope.read(context);
     final navigator = Navigator.of(context);
+    if (_engine.state.phase == DuelPhase.matchOver) {
+      _analytics.endChoice(AnalyticsValues.choiceHome);
+    } else {
+      _analytics.matchQuit(_engine.state, from: AnalyticsValues.fromHome);
+    }
     services.stats.resetSeries();
     if (_engine.state.phase == DuelPhase.matchOver) {
       await services.ads.maybeShowMatchEndInterstitial();
@@ -205,6 +228,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
   }
 
   void _changeSettings() async {
+    _analytics.endChoice(AnalyticsValues.choiceSettings);
     final services = AppScope.read(context);
     final navigator = Navigator.of(context);
     await services.ads.maybeShowMatchEndInterstitial();
@@ -259,7 +283,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
             if (s.phase == DuelPhase.paused)
               PauseOverlay(
                 onResume: _engine.resume,
-                onRestart: _engine.start,
+                onRestart: _restart,
                 onHome: _goHome,
                 reduceMotion: reduceMotion,
                 frozenProgress: widget.frozenPauseProgress,
@@ -270,7 +294,7 @@ class _DuelScreenState extends State<DuelScreen> with WidgetsBindingObserver {
                 names: names,
                 newRecord: _newRecord,
                 reduceMotion: reduceMotion,
-                onRematch: _engine.rematch,
+                onRematch: _rematch,
                 onChangeSettings: _changeSettings,
                 onHome: _goHome,
               ),
