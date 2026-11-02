@@ -81,7 +81,9 @@ class _EndCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context).textTheme;
     final s = overlay.state;
-    final winner = s.matchWinner ?? Player.p1;
+    // Shown only in matchOver, which always has exactly one winner: a match
+    // can't end in a draw (tied rounds replay, a scoring round moves one score).
+    final winner = s.matchWinner!;
     final loser = winner.other;
     final winnerInk = dinoAccent(winner);
 
