@@ -2,32 +2,34 @@
 /// <= 25 params per event, string values <= 100 chars).
 library;
 
+import 'package:aru_mobile_kit/aru_mobile_kit.dart';
+
 class AnalyticsEvents {
   AnalyticsEvents._();
 
-  static const appOpen = 'app_open';
+  static const appOpen = AruAnalyticsEvents.appOpen;
   static const matchStart = 'match_start';
-  static const roundEnd = 'round_end';
+  static const roundEnd = AruAnalyticsEvents.roundEnd;
   static const matchEnd = 'match_end';
   static const matchQuit = 'match_quit';
   static const matchEndChoice = 'match_end_choice';
   static const settingsOpen = 'settings_open';
   static const howToPlayOpen = 'how_to_play_open';
-  static const settingsChange = 'settings_change';
+  static const settingsChange = AruAnalyticsEvents.settingsChange;
 }
 
 class AnalyticsParams {
   AnalyticsParams._();
 
   static const deviceId = 'device_id';
-  static const openCount = 'open_count';
+  static const openCount = AruAnalyticsParams.openCount;
   static const matchNumber = 'match_number';
   static const trigger = 'trigger';
   static const winScore = 'win_score';
-  static const mode = 'mode';
+  static const mode = AruAnalyticsParams.mode;
   static const foulPenalty = 'foul_penalty';
   static const round = 'round';
-  static const outcome = 'outcome';
+  static const outcome = AruAnalyticsParams.outcome;
   static const winner = 'winner';
   static const p1Ms = 'p1_ms';
   static const p2Ms = 'p2_ms';
@@ -35,8 +37,8 @@ class AnalyticsParams {
   static const foulReason = 'foul_reason';
   static const scoreP1 = 'score_p1';
   static const scoreP2 = 'score_p2';
-  static const score = 'score';
-  static const rounds = 'rounds';
+  static const score = AruAnalyticsParams.score;
+  static const rounds = AruAnalyticsParams.rounds;
   static const ties = 'ties';
   static const fouls = 'fouls';
   static const noContests = 'no_contests';
@@ -47,8 +49,8 @@ class AnalyticsParams {
   static const from = 'from';
   static const choice = 'choice';
   static const source = 'source';
-  static const setting = 'setting';
-  static const value = 'value';
+  static const setting = AruAnalyticsParams.setting;
+  static const value = AruAnalyticsParams.value;
 }
 
 class AnalyticsUserProps {
@@ -86,20 +88,20 @@ class AnalyticsValues {
   static const choiceHome = 'home';
 
   // sources
-  static const sourceHome = 'home';
-  static const sourceSettings = 'settings';
+  static const sourceHome = AruAnalyticsValues.home;
+  static const sourceSettings = AruAnalyticsValues.settings;
 
   // settings_change setting
-  static const settingLanguage = 'language';
+  static const settingLanguage = AruAnalyticsValues.language;
   static const settingColorBlind = 'color_blind';
-  static const settingReduceMotion = 'reduce_motion';
+  static const settingReduceMotion = AruAnalyticsValues.reduceMotion;
 }
 
 class AnalyticsLimits {
   AnalyticsLimits._();
 
-  static const maxName = 40;
-  static const maxParams = 25;
-  static const maxStringValue = 100;
-  static const maxUserPropertyValue = 36;
+  static const maxName = AruAnalyticsLimits.maxName;
+  static const maxParams = AruAnalyticsLimits.maxParams;
+  static const maxStringValue = AruAnalyticsLimits.maxStringValue;
+  static const maxUserPropertyValue = AruAnalyticsLimits.maxUserPropertyValue;
 }

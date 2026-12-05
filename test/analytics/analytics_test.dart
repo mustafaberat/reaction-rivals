@@ -1,7 +1,8 @@
+import 'package:aru_mobile_kit/aru_mobile_kit.dart'
+    show AnalyticsSink, AruAnalytics;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reaction_duel/analytics/analytics_events.dart';
 import 'package:reaction_duel/analytics/analytics_service.dart';
-import 'package:reaction_duel/analytics/analytics_sink.dart';
 import 'package:reaction_duel/analytics/match_analytics.dart';
 import 'package:reaction_duel/config/app_config.dart';
 import 'package:reaction_duel/engine/clock.dart';
@@ -100,7 +101,7 @@ void main() {
 
     test('a failing send is swallowed', () async {
       final sink = FakeSink()..fail = true;
-      final service = AnalyticsService(sink);
+      final service = AnalyticsService(AruAnalytics(sink));
       expect(() => service.logEvent('match_start', {'a': 1}), returnsNormally);
       await _drain();
       expect(sink.events, isEmpty);
@@ -131,8 +132,7 @@ void main() {
         matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')),
       );
       expect(sink.userId, id);
-      expect(sink.props[AnalyticsUserProps.deviceId], id);
-      expect(sink.events.single.params, {'device_id': id, 'open_count': 1});
+      expect(sink.events.single.params, {'open_count': 1});
 
       final sink2 = FakeSink();
       final second = AnalyticsService();
@@ -180,7 +180,7 @@ void main() {
   group('match sequence', () {
     test('tie, win with late loser tap, foul → one round_end each, then one match_end', () async {
       final sink = FakeSink();
-      final service = AnalyticsService(sink);
+      final service = AnalyticsService(AruAnalytics(sink));
       final (engine, clock, tracker) = _match(
         service,
         const DuelSettings(winScore: 2, penalty: FoulPenalty.opponentPlusOne),
@@ -294,7 +294,8 @@ void main() {
 
     test('late-tap correction (win → tie) sends the round once, with the final outcome', () async {
       final sink = FakeSink();
-      final (engine, clock, _) = _match(AnalyticsService(sink), const DuelSettings(winScore: 3));
+      final (engine, clock, _) =
+          _match(AnalyticsService(AruAnalytics(sink)), const DuelSettings(winScore: 3));
       _runTo(engine, clock, DuelPhase.signal);
       final s = engine.state.signalAt!;
       engine.tap(Player.p1, at: s + _ms(250));
@@ -317,7 +318,8 @@ void main() {
       'no-contest round and pause → quit flushes rounds, then match_quit, no match_end',
       () async {
         final sink = FakeSink();
-        final (engine, clock, tracker) = _match(AnalyticsService(sink), const DuelSettings());
+        final (engine, clock, tracker) =
+            _match(AnalyticsService(AruAnalytics(sink)), const DuelSettings());
         _runTo(engine, clock, DuelPhase.signal);
         clock.set(engine.nextDeadline!); // signal timeout, nobody tapped
         engine.tick();
